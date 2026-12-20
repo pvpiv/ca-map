@@ -23,7 +23,7 @@ A new **CA Map** item appears in the left menu.
 2. Add a Shortcode block with `[ca_portal]`.
 3. **Publish**. Note its address, for example `/ca-profile/`.
 
-Tip: a full-width page template looks best for the map. In the page settings on the right, look for **Template** and pick a "full width" or "no title" option if your theme has one.
+You don't need to pick a page template. The plugin automatically gives both pages a full-screen layout with a slim header showing your site logo, name and menu, in dark or light mode to match the map. To keep your theme's normal look on those pages instead, untick **Page layout** in Settings.
 
 ## 3. Settings
 
@@ -35,13 +35,32 @@ Go to **CA Map → Settings**:
 | Area name | e.g. "Pennsylvania" |
 | Regions | Optional, e.g. `West, Central, East`. Each club gets a region color. |
 | Map center / Start zoom | Optional. Leave the center empty and the map fits all your clubs. |
-| Map boundary | Optional `south, west, north, east`. Stops pins being placed in the wrong state and makes address search prefer your area. |
+| Map boundary | Optional `south, west, north, east`: a rectangle around your area. A pin outside it is rejected, which catches typos and swapped numbers (for example a pin that lands in the ocean or another country). Address search also prefers results inside it. Because it's a rectangle, it can't block pins in a neighboring state that falls inside the box. |
 | Login page | The address of your CA Profile page, e.g. `/ca-profile/` |
 | Accent color | Your brand color |
 
 Click **Save settings**.
 
 ## 4. Add your clubs
+
+You can import a spreadsheet of all your clubs at once (option A), or add them one by one (option B).
+
+### Option A: import a spreadsheet (CSV)
+
+Good when one organizer collects everything in a shared Google Sheet first.
+
+1. Open the template: **CA Map → Communities → Import clubs from CSV → CSV template**. Import it into Google Sheets (**File → Import**), or copy its first row of column names.
+2. Fill in one row per club. Delete the example row.
+   - **Required:** `club`, `town`, and `coords` (`latitude, longitude`). You can use separate `lat` and `lng` columns instead.
+   - **Optional:** `username`, `region`, `county`, `ambassadors` (comma separated), `campfire_link`, `meetup_spot`, `description`, `instagram`, `facebook`, `discord`, `tiktok`, `youtube`, `linktree`, `website`.
+3. In Google Sheets: **File → Download → Comma-separated values (.csv)**.
+4. Upload it under **Import clubs from CSV** and click **Import**.
+5. A box lists each new club's **username and password**. Copy it into a spreadsheet right away, because the passwords are only shown once.
+6. Click **Fill missing counties from map pins** if you left counties blank.
+
+Re-uploading an updated sheet is safe. Clubs whose name is already on the map are skipped, so only new rows are added and nothing the ambassadors have edited gets overwritten. To change an existing club, use its row on the Communities page, or let its ambassadors edit it.
+
+### Option B: one at a time
 
 Go to **CA Map → Communities** and click **+ Add community**. For each club:
 
@@ -57,10 +76,13 @@ Click **Add community**. A green box shows the club's **login page, username and
 
 ## 5. Get meetups on the map
 
-Meetups come from **cmpf-tools.de**, a free Campfire tracker. Each club has to be added there once:
+Meetups come from **cmpf-tools.de**, a free Campfire tracker. **Without this step, a club's Campfire meetups won't appear on the map.** Each club has to be added there once:
 
-1. Go to [cmpf-tools.de](https://cmpf-tools.de) and add or track each club using its Campfire link.
-2. Back in WordPress, click **Refresh meetups now** at the bottom of the Communities page.
+1. Open [cmpf-tools.de/tracker/club/import](https://cmpf-tools.de/tracker/club/import).
+2. Paste the club's Campfire share link and import it. Repeat for each club.
+3. Back in WordPress, click **Refresh meetups now** at the bottom of the Communities page.
+
+If a club later switches to a different Campfire club, import the new link there too.
 
 Meetups then refresh on their own every few minutes. If a club's meetups don't show up, check that cmpf-tools has refreshed that club recently.
 
@@ -89,7 +111,7 @@ Caching plugins (WP Rocket, LiteSpeed, W3 Total Cache, or your host's "Performan
 | --- | --- |
 | Map is blank | Make sure the page has exactly `[ca_map]` in a Shortcode block, not a Paragraph block. |
 | Edits or photos don't show | It's the cache, see step 7. |
-| Meetups missing | Make sure the club is on cmpf-tools.de and has been refreshed there, then click **Refresh meetups now**. Also check the club's Campfire link and that "Show my Campfire meetups" is on in its profile. |
+| Meetups missing | Make sure the club was imported at [cmpf-tools.de/tracker/club/import](https://cmpf-tools.de/tracker/club/import) and has been refreshed there, then click **Refresh meetups now**. Also check the club's Campfire link and that "Show my Campfire meetups" is on in its profile. |
 | County is blank or shows "Other" | Type it into the County box on the club's row and click **Save**. |
 | "Location must be inside this map's area" | The pin is outside your Map boundary. Fix the pin or widen the boundary. |
 | Ambassador forgot their password | **New password** on their row, then send it to them. |

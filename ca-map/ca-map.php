@@ -31,11 +31,11 @@ class CA_Map {
         add_action('camap_refresh_events', [$this, 'refresh_events']);
         add_action('template_redirect', [$this, 'short_link'], 1);
         add_action('template_redirect', function () {
-            $post = is_singular() ? (string) get_post_field('post_content', get_queried_object_id()) : '';
-            if (!has_shortcode($post, 'ca_map') && !has_shortcode($post, 'ca_portal')) return;
+            if (!$this->is_ca_page()) return;
             if (!defined('DONOTCACHEPAGE')) define('DONOTCACHEPAGE', true);
             nocache_headers();
         }, 0);
+        add_filter('template_include', fn($t) => $this->settings()['layout'] && $this->is_ca_page() ? __DIR__ . '/templates/ca-page.php' : $t, 99);
         add_action('wp_head', [$this, 'share_meta'], 1);
         add_filter('oembed_response_data', function ($d) { unset($d['author_name'], $d['author_url']); return $d; });
         add_action('rest_api_init', function () {
@@ -213,6 +213,11 @@ class CA_Map {
         if (!is_array(get_option(self::OPT))) add_option(self::OPT, [], '', false);
     }
 
+    private function is_ca_page() {
+        $post = is_singular() ? (string) get_post_field('post_content', get_queried_object_id()) : '';
+        return has_shortcode($post, 'ca_map') || has_shortcode($post, 'ca_portal');
+    }
+
     private function settings() {
         $s = get_option(self::SET, []);
         return array_merge([
@@ -225,6 +230,7 @@ class CA_Map {
             'accent' => '#e63946',
             'portal' => '/ca-profile/',
             'county_lookup' => 1,
+            'layout' => 1,
         ], is_array($s) ? $s : []);
     }
 
@@ -567,6 +573,7 @@ JS;
             $s['zoom'] = max(2, min(16, (int) ($_POST['zoom'] ?? 9)));
             $s['accent'] = sanitize_hex_color(wp_unslash($_POST['accent'] ?? '')) ?: '#e63946';
             $s['county_lookup'] = empty($_POST['county_lookup']) ? 0 : 1;
+            $s['layout'] = empty($_POST['layout']) ? 0 : 1;
             update_option(self::SET, $s, false);
             $this->flush_cache();
             echo '<div class="updated notice"><p>Settings saved.' . ($s['bounds'] !== '' && !$this->bounds() ? ' The map boundary was not understood, so pins are allowed anywhere.' : '') . '</p></div>';
@@ -580,10 +587,11 @@ JS;
         echo $f('regions', 'Regions', 'Comma separated. Each club picks one and gets that color. Leave empty for no regions.', 'North, Central, South');
         echo $f('center', 'Map center', 'Starting "latitude, longitude". Leave empty to fit all clubs.', '40.25, -74.45');
         echo '<tr><th><label for="cm-zoom">Start zoom</label></th><td><input id="cm-zoom" type="number" min="2" max="16" name="zoom" value="' . esc_attr($s['zoom']) . '"><p class="description">2 = world, 8 = state, 12 = city.</p></td></tr>';
-        echo $f('bounds', 'Map boundary', 'Optional "south, west, north, east". Pins outside are rejected and address search prefers this area. Leave empty for anywhere.', '38.8, -75.6, 41.4, -73.8');
+        echo $f('bounds', 'Map boundary', 'Optional "south, west, north, east": a rectangle around your area. A pin outside it is rejected, which catches typos and swapped numbers, and address search prefers results inside it. It is a rectangle, so it can still let in edges of neighboring areas. Leave empty for anywhere.', '38.8, -75.6, 41.4, -73.8');
         echo $f('portal', 'Login page', 'The page that has the [ca_portal] shortcode.', '/ca-profile/');
         echo '<tr><th><label for="cm-accent">Accent color</label></th><td><input id="cm-accent" type="color" name="accent" value="' . esc_attr($s['accent']) . '"></td></tr>';
         echo '<tr><th>County lookup</th><td><label><input type="checkbox" name="county_lookup" value="1"' . checked($s['county_lookup'], 1, false) . '> Fill a club\'s county automatically from its pin (OpenStreetMap)</label></td></tr>';
+        echo '<tr><th>Page layout</th><td><label><input type="checkbox" name="layout" value="1"' . checked($s['layout'], 1, false) . '> Use the built-in full-screen layout (slim header with your logo and menu) on the map and login pages</label><p class="description">Turn off to keep your theme\'s normal header, footer and sidebars on those pages.</p></td></tr>';
         echo '</table><p><button class="button button-primary">Save settings</button></p></form></div>';
     }
 
@@ -614,10 +622,12 @@ JS;
                 $this->flush_cache();
                 echo '<div class="updated notice"><p>Saved ' . esc_html($slug) . '.' . $note . '</p></div>';
             } elseif ($act === 'counties') {
-                $done = 0; $failed = [];
+                $done = 0; $failed = []; $n = 0;
+                if (function_exists('set_time_limit')) @set_time_limit(300);
                 foreach ($all as $s => &$row) {
                     if (!empty($row['county'])) continue;
                     if (empty($row['lat']) || empty($row['lng'])) { $failed[] = $s; continue; }
+                    if ($n++) sleep(1);
                     $name = $this->county($row['lat'], $row['lng']);
                     if ($name) { $row['county'] = $name; $done++; } else { $failed[] = $s; }
                 }
@@ -632,31 +642,16 @@ JS;
                 $this->flush_cache();
                 echo '<div class="updated notice"><p>Meetups refreshed: ' . count(array_filter($list, fn($e) => $e['end'] > time())) . ' upcoming.</p></div>';
             } elseif ($act === 'add') {
-                $town = sanitize_text_field(wp_unslash($_POST['town'] ?? ''));
-                $club = sanitize_text_field(wp_unslash($_POST['club'] ?? ''));
-                $slug = sanitize_key($slug ?: str_replace(' ', '', $town));
-                $region = sanitize_text_field(wp_unslash($_POST['region'] ?? ''));
-                $ll = $this->parse_ll(wp_unslash($_POST['coords'] ?? ''));
-                if (!$town || !$club || !$slug || !$ll) {
-                    echo '<div class="error notice"><p>Town, club name and a map pin ("latitude, longitude" inside the map boundary) are required.</p></div>';
-                } elseif (isset($all[$slug])) {
-                    echo '<div class="error notice"><p>Username ' . esc_html($slug) . ' is already taken.</p></div>';
+                $r = $this->add_club(wp_unslash($_POST), $all, true);
+                if (is_string($r)) {
+                    echo '<div class="error notice"><p>' . esc_html($r) . '</p></div>';
                 } else {
-                    [$lat, $lng] = $ll;
-                    $pw = $this->new_password();
-                    $names = array_filter(array_map('sanitize_text_field', array_map('trim', explode(',', wp_unslash($_POST['names'] ?? '')))));
-                    $c = ['club' => $club, 'town' => $town, 'region' => $region, 'campfire_link' => '', 'cmpf_tracker_url' => '', 'instagram' => '', 'facebook' => '', 'discord' => '', 'other_link' => '', 'meetup_spot' => '', 'logo_url' => '', 'photo_url' => '', 'description' => '', 'lat' => $lat, 'lng' => $lng, 'county' => $this->county($lat, $lng), 'people' => array_values(array_map(fn($n) => ['name' => $n, 'bio' => '', 'photo' => ''], $names)), 'pass_hash' => wp_hash_password($pw), 'updated' => 0];
-                    $cf = $this->campfire_id(trim(wp_unslash($_POST['campfire'] ?? '')));
-                    if ($cf) {
-                        $c['campfire_link'] = 'https://campfire.onelink.me/eBr8?af_dp=campfire://&af_force_deeplink=true&deep_link_sub1=' . base64_encode('r=clubs&c=' . $cf . '&i=true');
-                        $c['cmpf_tracker_url'] = 'https://cmpf-tools.de/tracker/club/' . $cf;
-                        update_option(self::EV_OPT, ['t' => 0, 'list' => []], false);
-                    }
-                    $all[$slug] = $c;
                     update_option(self::OPT, $all, false);
                     $this->flush_cache();
-                    echo '<div class="updated notice"><p>Added ' . esc_html($club) . '. ' . $this->login_note($slug, $pw) . '</p></div>';
+                    echo '<div class="updated notice"><p>Added ' . esc_html($all[$r[0]]['club']) . '. ' . $this->login_note($r[0], $r[1]) . '</p>' . $this->cmpf_note() . '</div>';
                 }
+            } elseif ($act === 'csv') {
+                $this->import_csv($all);
             }
         }
         $regions = $this->regions();
@@ -665,6 +660,9 @@ JS;
         wp_nonce_field('camap_admin');
         echo '<input type="hidden" name="camap_admin" value="add"><input name="club" placeholder="Club name *" required><input name="town" placeholder="Town *" required><input name="slug" placeholder="Username (default: town)">' . ($regions ? '<select name="region">' . implode('', array_map(fn($r) => '<option>' . esc_html($r) . '</option>', $regions)) . '</select>' : '<input type="hidden" name="region" value=""><span></span>');
         echo '<input name="coords" placeholder="Map pin: latitude, longitude *" required><input name="names" placeholder="Ambassadors (comma separated)"><input name="campfire" placeholder="Campfire club share link" style="grid-column:span 2"><button class="button button-primary" style="grid-column:span 4;justify-self:start">Add community</button></form></details>';
+        echo '<details style="margin:12px 0"><summary class="button">Import clubs from CSV</summary><form method="post" enctype="multipart/form-data" style="margin-top:10px;max-width:1000px">';
+        wp_nonce_field('camap_admin');
+        echo '<input type="hidden" name="camap_admin" value="csv"><p>Start from the <a href="' . esc_url(plugins_url('clubs-template.csv', __FILE__)) . '">CSV template</a>. In Google Sheets use <b>File, Download, Comma-separated values</b>. Required columns: <code>club</code>, <code>town</code>, and either <code>coords</code> or <code>lat</code> + <code>lng</code>. Optional: <code>username</code>, <code>region</code>, <code>county</code>, <code>ambassadors</code> (comma separated), <code>campfire_link</code>, <code>meetup_spot</code>, <code>description</code>, <code>instagram</code>, <code>facebook</code>, <code>discord</code>, <code>tiktok</code>, <code>youtube</code>, <code>linktree</code>, <code>website</code>.</p><p>Safe to re-upload an updated sheet: clubs whose name is already on the map are skipped, so only new clubs are added and nothing that ambassadors edited is changed.</p><input type="file" name="csv" accept=".csv,text/csv" required> <button class="button button-primary">Import</button></form></details>';
         echo '<table class="widefat striped"><thead><tr><th>Username</th><th>Club</th><th>County</th><th>Ambassadors (comma separated) / short link</th><th>Last update</th><th></th></tr></thead><tbody>';
         foreach ($all as $slug => $c) {
             $names = esc_attr(implode(', ', wp_list_pluck($c['people'], 'name')));
@@ -680,9 +678,87 @@ JS;
         $ev = get_option(self::EV_OPT, ['t' => 0]);
         echo '</tbody></table><form method="post" style="margin-top:20px">';
         wp_nonce_field('camap_admin');
-        echo '<input type="hidden" name="camap_admin" value="events"><button class="button button-primary">Refresh meetups now</button> <span class="description">Last pulled from cmpf-tools: ' . ($ev['t'] ? esc_html(wp_date('M j, g:i A', $ev['t'])) : 'never') . '. Refresh clubs on cmpf-tools first.</span></form><form method="post" style="margin-top:10px">';
+        echo '<input type="hidden" name="camap_admin" value="events"><button class="button button-primary">Refresh meetups now</button> <span class="description">Last pulled from cmpf-tools: ' . ($ev['t'] ? esc_html(wp_date('M j, g:i A', $ev['t'])) : 'never') . '. Clubs must be added on <a href="https://cmpf-tools.de/tracker/club/import" target="_blank" rel="noopener">cmpf-tools.de/tracker/club/import</a> before their meetups appear.</span></form><form method="post" style="margin-top:10px">';
         wp_nonce_field('camap_admin');
         echo '<input type="hidden" name="camap_admin" value="counties"><button class="button">Fill missing counties from map pins</button></form></div>';
+    }
+
+    /* Adds one club to $all from form/CSV fields. Returns [slug, password] or an error string. */
+    private function add_club($r, &$all, $lookup) {
+        $r = array_map(fn($v) => is_string($v) ? trim($v) : $v, (array) $r);
+        $town = sanitize_text_field($r['town'] ?? '');
+        $club = sanitize_text_field($r['club'] ?? '');
+        $slug = sanitize_key(($r['slug'] ?? '') ?: ($r['username'] ?? '') ?: str_replace(' ', '', $town));
+        $coords = ($r['coords'] ?? '') ?: (($r['lat'] ?? '') !== '' ? $r['lat'] . ', ' . ($r['lng'] ?? '') : '');
+        $ll = $this->parse_ll($coords);
+        if (!$town || !$club || !$slug) return 'Club name and town are required.';
+        if (!$ll) return 'Map pin "' . $coords . '" is not a "latitude, longitude" inside the map boundary.';
+        if (isset($all[$slug])) return 'Username ' . $slug . ' is already taken.';
+        [$lat, $lng] = $ll;
+        $pw = $this->new_password();
+        $names = array_filter(array_map('sanitize_text_field', array_map('trim', explode(',', (string) (($r['names'] ?? '') ?: ($r['ambassadors'] ?? ''))))));
+        $county = preg_replace('/ County$/i', '', sanitize_text_field($r['county'] ?? ''));
+        $c = [
+            'club' => $club, 'town' => $town, 'region' => sanitize_text_field($r['region'] ?? ''),
+            'campfire_link' => '', 'cmpf_tracker_url' => '',
+            'meetup_spot' => mb_substr(sanitize_text_field($r['meetup_spot'] ?? ''), 0, 120),
+            'description' => mb_substr(sanitize_textarea_field($r['description'] ?? ''), 0, 600),
+            'logo_url' => '', 'photo_url' => '',
+            'lat' => $lat, 'lng' => $lng,
+            'county' => $county ?: ($lookup ? $this->county($lat, $lng) : ''),
+            'people' => array_values(array_map(fn($n) => ['name' => $n, 'bio' => '', 'photo' => ''], $names)),
+            'pass_hash' => wp_hash_password($pw), 'updated' => 0,
+        ];
+        foreach (['instagram', 'facebook', 'discord', 'tiktok', 'youtube', 'linktree', 'other_link'] as $k) {
+            $c[$k] = $this->norm_url($k, (string) ($r[$k] ?? ($k === 'other_link' ? ($r['website'] ?? '') : '')));
+        }
+        $cf = $this->campfire_id((string) (($r['campfire'] ?? '') ?: ($r['campfire_link'] ?? '')));
+        if ($cf) {
+            $c['campfire_link'] = 'https://campfire.onelink.me/eBr8?af_dp=campfire://&af_force_deeplink=true&deep_link_sub1=' . base64_encode('r=clubs&c=' . $cf . '&i=true');
+            $c['cmpf_tracker_url'] = 'https://cmpf-tools.de/tracker/club/' . $cf;
+            update_option(self::EV_OPT, ['t' => 0, 'list' => []], false);
+        }
+        $all[$slug] = $c;
+        return [$slug, $pw];
+    }
+
+    /* Adds new clubs from an uploaded CSV. Rows whose club name or username already exists are skipped. */
+    private function import_csv(&$all) {
+        $f = $_FILES['csv']['tmp_name'] ?? '';
+        $h = $f && is_uploaded_file($f) ? fopen($f, 'r') : false;
+        if (!$h) { echo '<div class="error notice"><p>Choose a CSV file first.</p></div>'; return; }
+        $head = fgetcsv($h);
+        $head = array_map(fn($k) => str_replace([' ', '-'], '_', strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', (string) $k)))), (array) $head);
+        if (!in_array('club', $head, true) || !in_array('town', $head, true)) { fclose($h); echo '<div class="error notice"><p>The first row must be column names, including at least <code>club</code> and <code>town</code>. Start from the template.</p></div>'; return; }
+        $names = array_flip(array_map(fn($c) => strtolower(trim($c['club'])), $all));
+        $added = []; $skipped = []; $failed = []; $line = 1;
+        while (($row = fgetcsv($h)) !== false) {
+            $line++;
+            if (!array_filter($row, fn($v) => trim((string) $v) !== '')) continue;
+            $r = array_combine($head, array_pad(array_slice($row, 0, count($head)), count($head), ''));
+            $name = strtolower(trim($r['club'] ?? ''));
+            $user = sanitize_key(($r['username'] ?? '') ?: str_replace(' ', '', $r['town'] ?? ''));
+            if (isset($names[$name]) || ($user !== '' && isset($all[$user]) && strtolower(trim($all[$user]['club'])) === $name)) { $skipped[] = $r['club']; continue; }
+            $res = $this->add_club($r, $all, false);
+            if (is_string($res)) { $failed[] = 'Row ' . $line . ' (' . ($r['club'] ?? '?') . '): ' . $res; continue; }
+            $names[$name] = 1;
+            $added[] = [$all[$res[0]]['club'], $res[0], $res[1]];
+        }
+        fclose($h);
+        if ($added) { update_option(self::OPT, $all, false); $this->flush_cache(); }
+        echo '<div class="updated notice"><p><b>CSV import:</b> ' . count($added) . ' added, ' . count($skipped) . ' already on the map (skipped), ' . count($failed) . ' with problems.</p>';
+        if ($failed) echo '<ul style="list-style:disc;margin-left:20px">' . implode('', array_map(fn($x) => '<li>' . esc_html($x) . '</li>', $failed)) . '</ul>';
+        if ($added) {
+            $url = home_url($this->settings()['portal']);
+            $csv = "club,username,password,login_page\n" . implode("\n", array_map(fn($a) => '"' . str_replace('"', '""', $a[0]) . '",' . $a[1] . ',' . $a[2] . ',' . $url, $added));
+            echo '<p>New logins. <b>Copy these now, the passwords are only shown once.</b> Paste into a spreadsheet to send them out.</p><textarea readonly rows="' . min(15, count($added) + 2) . '" style="width:100%;font-family:monospace" onclick="this.select()">' . esc_textarea($csv) . '</textarea>';
+            echo '<p>Next: fill in missing counties with the button below, then add each new club on <a href="https://cmpf-tools.de/tracker/club/import" target="_blank" rel="noopener">cmpf-tools.de</a> so their meetups show up.</p>';
+        }
+        echo '</div>';
+    }
+
+    private function cmpf_note() {
+        return '<p><b>For meetups to show:</b> paste the club\'s Campfire link on <a href="https://cmpf-tools.de/tracker/club/import" target="_blank" rel="noopener">cmpf-tools.de/tracker/club/import</a>. Without this step, the club\'s Campfire meetups won\'t appear on the map.</p>';
     }
 
     private function login_note($slug, $pw) {
