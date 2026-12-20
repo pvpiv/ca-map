@@ -1,0 +1,23 @@
+name: Bug report
+description: Something on the map or admin page isn't working
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead. Screenshots help. Don't post passwords.
+    validations:
+      required: true
+  - type: input
+    id: wp
+    attributes:
+      label: WordPress version
+  - type: input
+    id: plugin
+    attributes:
+      label: CA Map version
+  - type: input
+    id: url
+    attributes:
+      label: Link to your map (optional)

@@ -2,3 +2,5 @@
 Thumbs.db
 *.log
 build-zip.ps1
+
+*.zip
