@@ -49,8 +49,16 @@ You can import a spreadsheet of all your clubs at once (option A), or add them o
 
 Good when one organizer collects everything in a shared Google Sheet first.
 
-1. Open the template: **CA Map → Communities → Import clubs from CSV → CSV template**. Import it into Google Sheets (**File → Import**), or copy its first row of column names.
-2. Fill in one row per club. Delete the example row.
+1. Start a Google Sheet with the column names. Either:
+   - **Copy and paste:** select the whole block below, copy it, click cell **A1** in a new Google Sheet, and paste. Each value lands in its own column.
+   - **Or import a file:** download [`clubs-example.csv`](clubs-example.csv) from this repo, then in Google Sheets use **File → Import → Upload**.
+
+   ```
+   club	town	username	region	coords	county	ambassadors	campfire_link	meetup_spot	description	instagram	facebook	discord	tiktok	youtube	linktree	website
+   Springfield Raid Squad	Springfield	springfield	North	40.712800, -74.006000		AshK, MistyW	https://campfire.onelink.me/...	Town Hall fountain	Weekly raids every Saturday.	@springfieldraids		https://discord.gg/example				
+   Riverside PoGo	Riverside		Central	40.050000, -74.400000	Ocean	BrockS		Riverside Park gazebo	Friendly group for new and returning trainers.		https://facebook.com/groups/riversidepogo		@riversidepogo			
+   ```
+2. Fill in one row per club and **delete the example rows**, or they'll be imported as real clubs. Leave anything you don't know blank, since ambassadors can fill it in later.
    - **Required:** `club`, `town`, and `coords` (`latitude, longitude`). You can use separate `lat` and `lng` columns instead.
    - **Optional:** `username`, `region`, `county`, `ambassadors` (comma separated), `campfire_link`, `meetup_spot`, `description`, `instagram`, `facebook`, `discord`, `tiktok`, `youtube`, `linktree`, `website`.
 3. In Google Sheets: **File → Download → Comma-separated values (.csv)**.
