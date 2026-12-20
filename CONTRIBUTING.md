@@ -10,8 +10,7 @@ Thanks for helping. Bug reports, feature ideas, and pull requests are all welcom
 | `ca-map/ca-map.php` | Plugin code: settings, admin pages, ambassador portal, REST data. |
 | `ca-map/map.html` | The map front end (Leaflet). |
 | `ca-map/templates/` | Full-screen page template used for map and portal pages. |
-| `docs/` | Setup guide and ambassador handout. |
-| `examples/` | Sample CSV for the bulk club import. |
+| `setup/` | Setup guide, example clubs CSV, and the ambassador handout. |
 
 ## Reporting a bug
 

@@ -51,7 +51,7 @@ Good when one organizer collects everything in a shared Google Sheet first.
 
 1. Start a Google Sheet with the column names. Either:
    - **Copy and paste:** select the whole block below, copy it, click cell **A1** in a new Google Sheet, and paste. Each value lands in its own column.
-   - **Or import a file:** download [`clubs-example.csv`](../examples/clubs-example.csv) from this repo, then in Google Sheets use **File → Import → Upload**.
+   - **Or import a file:** download [`clubs-example.csv`](clubs-example.csv) from this folder, then in Google Sheets use **File → Import → Upload**.
 
    ```
    club	town	username	region	coords	county	ambassadors	campfire_link	meetup_spot	description	instagram	facebook	discord	tiktok	youtube	linktree	website

@@ -10,7 +10,7 @@ Built for the New Jersey ambassadors at [njpogo.com/map](https://njpogo.com/map/
 - **Club cards** with cover photo, description, usual meetup spot with directions, social links, a "Join on Campfire" button, and ambassador bios.
 - **Upcoming Campfire meetups** shown as pins. CA-hosted meetups get the CA star. Meetups come from [cmpf-tools.de](https://cmpf-tools.de) and refresh every few minutes.
 - **Ambassador portal**: each club logs in and edits its own photo, logo, socials, bio, map pin and Campfire link. You don't have to do it for them.
-- **CSV import**: add all your clubs from a Google Sheet at once (see [`clubs-example.csv`](examples/clubs-example.csv)). Re-uploading only adds new clubs.
+- **CSV import**: add all your clubs from a Google Sheet at once (see [`clubs-example.csv`](setup/clubs-example.csv)). Re-uploading only adds new clubs.
 - **Built-in full-screen page layout** for the map and login pages, so there's no template to set up.
 - **Short links** like `yoursite.com/townname` that open the map on that club.
 - **Link previews** in Discord and iMessage show the club's name and logo.
@@ -20,9 +20,9 @@ Built for the New Jersey ambassadors at [njpogo.com/map](https://njpogo.com/map/
 
 1. Download `ca-map.zip` from the [latest release](https://github.com/pvpiv/ca-map/releases/latest).
 2. In WordPress: **Plugins → Add New → Upload Plugin**, choose the zip, then **Install Now** and **Activate**.
-3. Follow the [Setup Guide](docs/SETUP-GUIDE.md). It's written for people who don't use WordPress much.
+3. Follow the [Setup Guide](setup/SETUP-GUIDE.md). It's written for people who don't use WordPress much.
 
-Send your ambassadors the [Ambassador Handout](docs/AMBASSADOR-HANDOUT.md). Want to help improve the plugin? See [CONTRIBUTING.md](CONTRIBUTING.md).
+Send your ambassadors the [Ambassador Handout](setup/AMBASSADOR-HANDOUT.md). Want to help improve the plugin? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Requirements
 
