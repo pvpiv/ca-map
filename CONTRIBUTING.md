@@ -20,7 +20,13 @@ Open an issue with the **Bug report** template. Include your WordPress version, 
 
 1. Fork the repo and create a branch from `main`.
 2. Edit files inside `ca-map/`. Keep it dependency-free: no build step, no npm.
-3. Test on a local WordPress site (for example [LocalWP](https://localwp.com/)): zip the `ca-map/` folder and install it via **Plugins → Add New → Upload Plugin**.
+3. Test on a local WordPress site. With [Docker](https://www.docker.com/products/docker-desktop/) running:
+   ```sh
+   docker compose up -d
+   docker compose run --rm cli wp core install --url=http://localhost:8080 --title=CA-Test --admin_user=admin --admin_password=admin --admin_email=a@b.co --skip-email
+   docker compose run --rm cli wp plugin activate ca-map
+   ```
+   Open http://localhost:8080/wp-admin (admin / admin). The `ca-map/` folder is mounted live, so edits show on refresh. `docker compose down -v` wipes the test site.
 4. Run `php -l ca-map/ca-map.php` before pushing. CI runs the same check.
 5. Open a pull request and fill in the checklist.
 
