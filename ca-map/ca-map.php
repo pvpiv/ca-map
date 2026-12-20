@@ -666,7 +666,7 @@ JS;
         echo '<table class="widefat striped"><thead><tr><th>Username</th><th>Club</th><th>County</th><th>Ambassadors (comma separated) / short link</th><th>Last update</th><th></th></tr></thead><tbody>';
         foreach ($all as $slug => $c) {
             $names = esc_attr(implode(', ', wp_list_pluck($c['people'], 'name')));
-            echo '<tr><td><code>' . esc_html($slug) . '</code></td><td>' . esc_html($c['club']) . '</td><td><input form="njc-' . esc_attr($slug) . '" name="county" value="' . esc_attr($c['county'] ?? '') . '" placeholder="missing" style="width:110px' . (empty($c['county']) ? ';border-color:#b32d2e' : '') . '"></td><td><form method="post" id="njc-' . esc_attr($slug) . '" style="display:flex;gap:6px">';
+            echo '<tr><td><code>' . esc_html($slug) . '</code></td><td>' . esc_html($c['club']) . '</td><td><input form="njc-' . esc_attr($slug) . '" name="county" value="' . esc_attr($c['county'] ?? '') . '" placeholder="optional" style="width:110px"></td><td><form method="post" id="njc-' . esc_attr($slug) . '" style="display:flex;gap:6px">';
             wp_nonce_field('camap_admin');
             echo '<input type="hidden" name="camap_admin" value="people"><input type="hidden" name="slug" value="' . esc_attr($slug) . '"><input name="names" value="' . $names . '" style="width:100%"><span style="white-space:nowrap;align-self:center">/</span><input name="short" value="' . esc_attr($this->shorts()[$slug]) . '" title="Short link: ' . esc_attr(home_url('/')) . '..." style="width:110px"><button class="button">Save</button></form></td>';
             echo '<td>' . ($c['updated'] ? esc_html(wp_date('M j, Y g:i A', $c['updated'])) : '&mdash;') . '</td><td><form method="post">';
